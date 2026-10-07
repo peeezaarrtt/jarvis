@@ -62,3 +62,48 @@ async def synthesize_chunk(text: str, *, api_key: str, voice_id: str,
     if not buf:
         return None
     return SynthResult(bytes(buf), first if first is not None else 0.0, time.monotonic() - t0)
+
+
+async def synthesize_say(text: str, *, voice: str = "Daniel",
+                         timeout: float = 15.0) -> Optional[SynthResult]:
+    """Free, offline fallback: macOS's built-in `say`, written as a WAV the
+    browser's decodeAudioData accepts just like Fish's MP3."""
+    import asyncio
+    import os
+    import tempfile
+
+    text = (text or "").strip()
+    if not text:
+        return None
+    t0 = time.monotonic()
+    fd, path = tempfile.mkstemp(suffix=".wav")
+    os.close(fd)
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            "say", "-v", voice, "-o", path,
+            "--file-format=WAVE", "--data-format=LEI16@22050", "--", text,
+            stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE,
+        )
+        try:
+            _, err = await asyncio.wait_for(proc.communicate(), timeout)
+        except asyncio.TimeoutError:
+            proc.kill()
+            log.error(f"say timed out for {text[:40]!r}")
+            return None
+        if proc.returncode != 0:
+            log.error(f"say failed ({proc.returncode}): {err.decode(errors='replace').strip()}")
+            return None
+        with open(path, "rb") as f:
+            audio = f.read()
+    except OSError as e:
+        log.error(f"say error: {e}")
+        return None
+    finally:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+    if not audio:
+        return None
+    elapsed = time.monotonic() - t0
+    return SynthResult(audio, elapsed, elapsed)

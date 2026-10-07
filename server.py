@@ -98,6 +98,9 @@ log = logging.getLogger("jarvis")
 FISH_API_KEY = os.getenv("FISH_API_KEY", "")
 FISH_VOICE_ID = os.getenv("FISH_VOICE_ID", "612b878b113047d9a770c069c8b4fdfe")  # JARVIS (MCU)
 FISH_API_URL = "https://api.fish.audio/v1/tts"
+# "say" swaps Fish for macOS's free, offline voice (tts.synthesize_say)
+TTS_ENGINE = os.getenv("JARVIS_TTS", "fish").strip().lower()
+SAY_VOICE = os.getenv("JARVIS_SAY_VOICE", "Daniel")
 USER_NAME = os.getenv("USER_NAME", "sir")
 _SKIP_PERMISSIONS = os.getenv("JARVIS_SKIP_PERMISSIONS", "true").lower() not in ("0", "false", "no")
 
@@ -462,6 +465,9 @@ _last_greeting_time: float = 0
 
 async def synthesize_speech(text: str) -> Optional[bytes]:
     """Generate speech audio from text using Fish Audio TTS."""
+    if TTS_ENGINE == "say":
+        r = await tts.synthesize_say(text, voice=SAY_VOICE)
+        return r.audio if r else None
     if not FISH_API_KEY:
         log.warning("FISH_API_KEY not set, skipping TTS")
         return None
@@ -611,6 +617,9 @@ async def _voice_emit(msg: dict) -> None:
 
 
 async def _synth_for_speech(text: str) -> Optional[bytes]:
+    if TTS_ENGINE == "say":
+        r = await tts.synthesize_say(text, voice=SAY_VOICE)
+        return r.audio if r else None
     r = await tts.synthesize_chunk(text, api_key=FISH_API_KEY, voice_id=FISH_VOICE_ID, client=_tts_client)
     if r is None:
         return None

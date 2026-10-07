@@ -56,6 +56,8 @@ const audioPlayer = createAudioPlayer();
 orb.setAnalyser(audioPlayer.getAnalyser());
 
 let muteMicDuringSpeech = false;
+const MIC_RESUME_DELAY_MS = 1200;
+let micResumeTimer: number | undefined;
 
 function transition(newState: State) {
   if (newState === currentState) return;
@@ -66,12 +68,20 @@ function transition(newState: State) {
   updateStatus(newState);
 
   if (isMuted) return;
+  clearTimeout(micResumeTimer);
   if (newState === "speaking" && muteMicDuringSpeech) {
     voiceInput.pause();
+  } else if (muteMicDuringSpeech) {
+    // His last words are still in the room (speaker tail, reverb) for about a
+    // second after playback ends; resuming at once hears them as the user.
+    micResumeTimer = window.setTimeout(() => {
+      if (!isMuted && currentState !== "speaking") voiceInput.resume();
+    }, MIC_RESUME_DELAY_MS);
   } else {
     voiceInput.resume();
   }
 }
+
 
 // ---------------------------------------------------------------------------
 // Voice input
