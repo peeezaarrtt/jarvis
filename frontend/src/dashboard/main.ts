@@ -491,6 +491,9 @@ function setupTabs(): void {
       if (view === "usage") void refreshUsageView();
     });
   }
+  // Deep link from the Command Center: /dashboard.html#sessions opens that tab.
+  const wanted = location.hash.slice(1);
+  tabs.find((t) => t.dataset.view === wanted)?.click();
 }
 
 document.addEventListener("DOMContentLoaded", () => {

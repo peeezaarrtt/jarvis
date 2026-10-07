@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>JARVIS · Command Center</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" />
+    <link rel="stylesheet" href="/src/command/style.css" />
+  </head>
+  <body>
+    <div class="app">
+      <!-- ── Sidebar ─────────────────────────────────────────────── -->
+      <aside class="side">
+        <div class="brand">
+          <span class="brand-ring" aria-hidden="true"></span>
+          <div>
+            <div class="brand-name">JARVIS</div>
+            <div class="brand-sub">Command Center</div>
+          </div>
+        </div>
+        <nav class="nav">
+          <a class="nav-item active" href="/command.html"><span class="nav-ico">▦</span>Command Center</a>
+          <a class="nav-item" href="/"><span class="nav-ico">◉</span>Voice Core</a>
+          <a class="nav-item" href="/dashboard.html"><span class="nav-ico">⚙</span>Run Control<span id="nav-runs" class="nav-badge" hidden></span></a>
+          <a class="nav-item" href="/dashboard.html#sessions"><span class="nav-ico">⌘</span>Sessions<span id="nav-sessions" class="nav-badge" hidden></span></a>
+          <a class="nav-item" href="/dashboard.html#memory"><span class="nav-ico">◈</span>Memory</a>
+          <a class="nav-item" href="/dashboard.html#projects"><span class="nav-ico">▤</span>Projects</a>
+        </nav>
+        <div class="voice-card panel">
+          <div class="panel-title">Voice Status</div>
+          <div class="wave" id="side-wave" aria-hidden="true"></div>
+          <div id="voice-state" class="voice-state">—</div>
+          <a class="mic-btn" href="/" title="Open the voice core to talk">
+            <span class="mic-glyph" aria-hidden="true"></span>
+          </a>
+          <div class="voice-hint">Tap to speak</div>
+          <div id="voice-engine" class="voice-engine"></div>
+        </div>
+      </aside>
+
+      <!-- ── Main ────────────────────────────────────────────────── -->
+      <main class="main">
+        <header class="top">
+          <div id="sys-pill" class="pill"><span class="pill-dot"></span><span>System status</span><b id="sys-pill-text">—</b></div>
+          <div class="clock">
+            <div id="clock-date" class="clock-date"></div>
+            <div id="clock-time" class="clock-time"></div>
+          </div>
+          <div class="operator">
+            <div>
+              <div id="operator-name" class="operator-name">Operator</div>
+              <div class="operator-role">Commander</div>
+            </div>
+            <span class="operator-ico" aria-hidden="true">◎</span>
+          </div>
+        </header>
+
+        <section class="grid">
+          <!-- AI core overview -->
+          <div class="panel a-core">
+            <div class="panel-title">AI Core Overview</div>
+            <ul id="core-list" class="core-list"></ul>
+          </div>
+
+          <!-- Hero -->
+          <div class="panel a-hero">
+            <canvas id="globe" aria-hidden="true"></canvas>
+            <div class="hero-text">
+              <div class="hero-name">JARVIS</div>
+              <div class="hero-sub">AI CORE</div>
+              <div id="hero-model" class="hero-ver"></div>
+            </div>
+          </div>
+
+          <!-- Live feed -->
+          <div class="panel a-feed">
+            <div class="panel-title">Live Intelligence Feed <span class="live">LIVE</span></div>
+            <ul id="feed" class="feed"></ul>
+          </div>
+
+          <!-- Agents -->
+          <div class="panel a-agents">
+            <div class="panel-title">Active Agents <a class="more" href="/dashboard.html#sessions">View all ›</a></div>
+            <div id="agents" class="agents"></div>
+          </div>
+
+          <!-- Timeline -->
+          <div class="panel a-timeline">
+            <div class="panel-title">Mission Timeline <span class="dim">Today</span></div>
+            <ul id="timeline" class="timeline"></ul>
+            <a class="more center" href="/dashboard.html">View all runs ›</a>
+          </div>
+
+          <!-- Quick commands -->
+          <div class="panel a-quick">
+            <div class="panel-title">Quick Commands</div>
+            <div class="quick">
+              <button id="q-task" class="q-btn" type="button"><span>＋</span>Start New Task</button>
+              <a class="q-btn" href="/"><span>◉</span>Start Voice Chat</a>
+              <a class="q-btn" href="/dashboard.html"><span>▶</span>Open Run Control</a>
+              <a class="q-btn" href="/dashboard.html#memory"><span>◈</span>Browse Memory</a>
+            </div>
+          </div>
+
+          <!-- System monitor -->
+          <div class="panel a-sys">
+            <div class="panel-title">System Monitor</div>
+            <div class="rings">
+              <div class="ring" id="ring-cpu"><svg viewBox="0 0 100 100"><circle class="ring-bg" cx="50" cy="50" r="42"/><circle class="ring-fg" cx="50" cy="50" r="42"/></svg><div class="ring-label"><span>CPU</span><b>—</b></div></div>
+              <div class="ring" id="ring-ram"><svg viewBox="0 0 100 100"><circle class="ring-bg" cx="50" cy="50" r="42"/><circle class="ring-fg" cx="50" cy="50" r="42"/></svg><div class="ring-label"><span>RAM</span><b>—</b></div></div>
+              <div class="ring" id="ring-disk"><svg viewBox="0 0 100 100"><circle class="ring-bg" cx="50" cy="50" r="42"/><circle class="ring-fg" cx="50" cy="50" r="42"/></svg><div class="ring-label"><span>Disk</span><b>—</b></div></div>
+            </div>
+          </div>
+
+          <!-- Memory + usage -->
+          <div class="panel a-mem">
+            <div class="panel-title">Memory &amp; Usage</div>
+            <div class="mem">
+              <canvas id="constellation" aria-hidden="true"></canvas>
+              <dl id="mem-stats" class="mem-stats"></dl>
+            </div>
+            <div id="limits" class="limits"></div>
+          </div>
+
+          <!-- Connections -->
+          <div class="panel a-conn">
+            <div class="panel-title">Connections <span id="conn-count" class="ok"></span></div>
+            <div id="connections" class="conn-grid"></div>
+            <div class="dim small">Edit <code>data/jarvis/connections.json</code>, then restart JARVIS.</div>
+          </div>
+        </section>
+
+        <footer class="foot">
+          <div class="chip"><span class="chip-ico">⌖</span><div><small>Location</small><b id="f-loc">—</b></div></div>
+          <div class="chip"><span class="chip-ico">☀</span><div><small>Weather</small><b id="f-weather">—</b></div></div>
+          <div class="chip"><span class="chip-ico">⇅</span><div><small>Link</small><b id="f-link">—</b></div></div>
+          <div class="chip"><span class="chip-ico">⏱</span><div><small>Uptime</small><b id="f-uptime">—</b></div></div>
+          <a class="talk" href="/">
+            <span class="talk-wave" aria-hidden="true"></span>
+            <span><b>TALK TO JARVIS</b><small id="talk-sub">Open the voice core</small></span>
+            <span class="talk-wave" aria-hidden="true"></span>
+          </a>
+        </footer>
+      </main>
+    </div>
+
+    <!-- New task dialog -->
+    <dialog id="task-dialog" class="dialog">
+      <form method="dialog" id="task-form">
+        <div class="panel-title">Start New Task</div>
+        <p class="dim small">Runs Claude Code unattended in the folder below, with permission prompts skipped. Watch it in Run Control.</p>
+        <label>Task<textarea id="task-prompt" rows="4" required placeholder="e.g. Add a dark mode toggle to the settings page"></textarea></label>
+        <label>Project folder<input id="task-path" required /></label>
+        <div id="task-error" class="err" hidden></div>
+        <div class="dialog-actions">
+          <button type="button" id="task-cancel" class="q-btn">Cancel</button>
+          <button type="submit" id="task-go" class="q-btn primary">Start run</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script type="module" src="/src/command/main.ts"></script>
+  </body>
+</html>

@@ -1861,6 +1861,49 @@ async def health():
     return {"status": "online", "name": "JARVIS", "version": "0.1.0"}
 
 
+@app.get("/api/command-center")
+async def api_command_center():
+    """The Command Center page's readings that no other endpoint serves:
+    brain, voice, MCP connections, this Mac's load, and the weather."""
+    import command_center
+    brain = brain_instance
+    declared = sorted(LAST_CONNECTIONS.servers)
+    connected = [s for s in getattr(brain, "connected_servers", []) if s != RESERVED_SERVER_NAME]
+    failed = [s for s in getattr(brain, "failed_servers", []) if s != RESERVED_SERVER_NAME]
+    tools_of = getattr(brain, "tools_from", lambda _n: [])
+    connections = []
+    for name in sorted(set(declared) | set(connected) | set(failed)):
+        status = ("failed" if name in failed else "connected" if name in connected
+                  else "starting" if brain is not None and not getattr(brain, "ready", False)
+                  else "declared")
+        connections.append({"name": name, "status": status, "tools": len(tools_of(name))})
+    system, weather = await asyncio.gather(
+        asyncio.to_thread(command_center.system),
+        asyncio.to_thread(command_center.weather, _get_weather_location),
+    )
+    return {
+        "brain": {
+            "ready": bool(getattr(brain, "ready", False)),
+            "failed": bool(getattr(brain, "failed", False)),
+            "model": getattr(brain, "model_in_use", None),
+            "generation": getattr(brain, "generation", 0),
+            "context_tokens": getattr(brain, "context_tokens", 0),
+            "own_tools": len(tools_of(RESERVED_SERVER_NAME)),
+        },
+        "voice": {
+            "clients": len(voice_clients),
+            "engine": TTS_ENGINE,
+            "voice": SAY_VOICE if TTS_ENGINE == "say" else "Fish Audio",
+        },
+        "connections": connections,
+        "system": system,
+        "weather": weather,
+        "user_name": USER_NAME,
+        "projects_root": str(project_maker.projects_root()),
+        "uptime_seconds": int(time.time() - _session_start),
+    }
+
+
 @app.post("/api/tts-test")
 async def tts_test():
     """Generate a test audio clip for debugging.
@@ -6956,6 +6999,10 @@ if FRONTEND_DIST.exists():
     @app.get("/dashboard")
     async def serve_dashboard():
         return FileResponse(str(FRONTEND_DIST / "dashboard.html"))
+
+    @app.get("/command")
+    async def serve_command():
+        return FileResponse(str(FRONTEND_DIST / "command.html"))
 
     app.mount("/assets", StaticFiles(directory=str(FRONTEND_DIST / "assets")), name="assets")
 
