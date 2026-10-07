@@ -93,6 +93,74 @@ async def test_http_failures_have_a_kind(keyed, status, kind):
     assert "test-key-not-real" not in str(e.value)
 
 
+@pytest.fixture
+def no_pause(monkeypatch):
+    monkeypatch.setattr(real_gemini, "RETRY_PAUSE", 0.0)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", [500, 502, 503, 504])
+async def test_overloaded_is_retried_once_and_then_answers(keyed, no_pause, status):
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        if len(calls) == 1:
+            return httpx.Response(status, json={})
+        return httpx.Response(200, json=_reply("Second time lucky."))
+
+    async with _client(handler) as c:
+        answer = await asyncio.wait_for(real_gemini.ask("hi", client=c), 5)
+    assert answer.text == "Second time lucky."
+    assert len(calls) == 2
+
+
+@pytest.mark.asyncio
+async def test_overloaded_twice_gives_up_after_one_retry(keyed, no_pause):
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        return httpx.Response(503, json={})
+
+    async with _client(handler) as c:
+        with pytest.raises(real_gemini.GeminiError) as e:
+            await asyncio.wait_for(real_gemini.ask("hi", client=c), 5)
+    assert e.value.kind == "unavailable"
+    assert len(calls) == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", [400, 401, 403, 404, 429])
+async def test_nothing_else_is_retried(keyed, no_pause, status):
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        return httpx.Response(status, json={})
+
+    async with _client(handler) as c:
+        with pytest.raises(real_gemini.GeminiError):
+            await real_gemini.ask("hi", client=c)
+    assert len(calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_no_retry_when_too_little_time_is_left(keyed, no_pause, monkeypatch):
+    """The retry must never push the call past the server's deadline."""
+    monkeypatch.setattr(real_gemini, "CALL_TIMEOUT", 3.0)   # < MIN_RETRY_BUDGET
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        return httpx.Response(503, json={})
+
+    async with _client(handler) as c:
+        with pytest.raises(real_gemini.GeminiError):
+            await real_gemini.ask("hi", client=c)
+    assert len(calls) == 1
+
+
 @pytest.mark.asyncio
 async def test_a_blocked_prompt_is_said_to_be_blocked(keyed):
     blocked = {"promptFeedback": {"blockReason": "SAFETY"}}

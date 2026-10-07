@@ -18,6 +18,7 @@ No new dependency: `httpx` is already one.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 from dataclasses import dataclass
@@ -33,8 +34,18 @@ API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 # cheap, and the right size for a spoken answer. Override with GEMINI_MODEL.
 DEFAULT_MODEL = "gemini-flash-latest"
 
-# The HTTP call alone. The server wraps it in its own, slightly longer deadline.
+# Every attempt together, retry included. The server wraps it in its own,
+# slightly longer deadline (server.GEMINI_DEADLINE_SEC).
 CALL_TIMEOUT = 14.0
+
+# Gemini answers "503 overloaded" now and then, and the very next request
+# usually goes through — the first live call against this key did exactly
+# that. So a 503 (or 500/502/504, the same transient shape) gets ONE retry,
+# after a short pause, and only if enough of CALL_TIMEOUT is left for a real
+# answer. Nothing else is retried: a bad key or a 429 will not fix itself.
+RETRY_STATUSES = frozenset({500, 502, 503, 504})
+RETRY_PAUSE = 0.6
+MIN_RETRY_BUDGET = 5.0
 
 # Long enough for a real answer, short enough that the tool-result cap (1,500
 # characters) is not doing all the trimming.
@@ -107,13 +118,24 @@ async def ask(prompt: str, *, client: Optional[httpx.AsyncClient] = None) -> Ans
 
     own = client is None
     http = client or httpx.AsyncClient(timeout=CALL_TIMEOUT)
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + CALL_TIMEOUT
     try:
-        r = await http.post(url, json=body, headers=headers, timeout=CALL_TIMEOUT)
-    except httpx.TimeoutException:
-        raise GeminiError("timeout")
-    except httpx.HTTPError as e:
-        log.warning("gemini: request failed: %s", type(e).__name__)
-        raise GeminiError("unavailable")
+        for attempt in (1, 2):
+            try:
+                r = await http.post(url, json=body, headers=headers,
+                                    timeout=max(0.1, deadline - loop.time()))
+            except httpx.TimeoutException:
+                raise GeminiError("timeout")
+            except httpx.HTTPError as e:
+                log.warning("gemini: request failed: %s", type(e).__name__)
+                raise GeminiError("unavailable")
+            if (attempt == 1 and r.status_code in RETRY_STATUSES
+                    and deadline - loop.time() >= MIN_RETRY_BUDGET + RETRY_PAUSE):
+                log.info("gemini: HTTP %s, retrying once", r.status_code)
+                await asyncio.sleep(RETRY_PAUSE)
+                continue
+            break
     finally:
         if own:
             await http.aclose()
