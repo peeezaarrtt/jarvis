@@ -126,6 +126,8 @@ arbitrary LLM and file content, so everything goes through
 - `screen.py` — Seeing the Mac itself: the window list (`osascript`) and one
   downscaled `screencapture` the brain sees as an MCP image block. Captured
   only on a turn the user drove, never persisted, never on a timer
+- `gemini.py` — The `ask_gemini` tool's client: one Gemini `generateContent`
+  call with a deadline. Acting (user-origin only) and tainting, like `read_page`
 - `repo_read.py` — Cheap, model-free reading of a repository (no `claude`
   subprocess)
 - `project_maker.py` — Creates a new project directory from a spoken name,
@@ -163,6 +165,10 @@ JARVIS builds**. It is only this repository's own copies that are gone.
 - `FISH_API_KEY` (required) — Fish Audio TTS
 - `FISH_VOICE_ID` (optional) — Voice model ID
 - `USER_NAME` (optional) — Your name for JARVIS to use
+- `GEMINI_API_KEY` (optional) — enables the `ask_gemini` tool (`gemini.py`):
+  one prompt to Google's Gemini REST API over `httpx`, key sent in the
+  `x-goog-api-key` header. `GEMINI_MODEL` (optional, default
+  `gemini-flash-latest`) picks the model. Without a key the tool just says so
 - `JARVIS_DATA_DIR` (optional) — Where JARVIS writes everything: the SQLite
   database, memory Markdown, usage.json, the tool token. Defaults to `data/`
   (`data_paths.py`). Set it to run an isolated instance without touching live

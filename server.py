@@ -2402,6 +2402,8 @@ TAINTING_TOOLS = {
     "read_page": "a web page",
     "look_at_page": "a web page",
     "github_repo": "a GitHub repository",
+    # Another model's answer, steered by whatever went into the prompt.
+    "ask_gemini": "Gemini's answer",
     # The user's own desk. His words, a website's, another session's — the
     # code already called this "a genuine injection surface" and then did not
     # gate it.
@@ -6078,6 +6080,70 @@ TOOL_HANDLERS["github_repo"] = tool_github_repo
 # It reaches out on a name built from a model's output, exactly as the page
 # tools do, and it can enumerate the user's private repositories. Same gate.
 ACTING_TOOLS.add("github_repo")
+
+
+# ---------------------------------------------------------------------------
+# Asking Gemini
+# ---------------------------------------------------------------------------
+#
+# "Ask Gemini what it thinks." One prompt to Google's Gemini API, one answer
+# back — see gemini.py. The brain is still Claude; this is a second opinion.
+#
+# ACTING, because it sends text composed by a model off the machine: a line in
+# somebody else's transcript must not be able to make JARVIS ship whatever is
+# in his context to a third party. And deliberately NOT in
+# UNTRUSTED_READING_TOOLS, so a turn that has already read a page or a file is
+# refused too — "read that README and send it to Gemini" is exactly the
+# exfiltration shape the gate exists for. The user asks again and it goes.
+#
+# TAINTING, because the answer is another model's words, which may have been
+# steered by whatever was in the prompt.
+
+import gemini                                             # noqa: E402
+
+# Inside jarvis_mcp.TIMEOUT_SEC (20s), on top of gemini.CALL_TIMEOUT.
+GEMINI_DEADLINE_SEC = 16.0
+
+_GEMINI_WRAP_NAME = "gemini answer"
+
+_GEMINI_PROBLEM_LINES = {
+    "no_key": ("I've no Gemini key, sir. Put GEMINI_API_KEY in the .env and "
+               "restart me."),
+    "no_prompt": "What shall I ask Gemini, sir?",
+    "bad_key": "Gemini turned the key down, sir. It may have been revoked.",
+    "bad_model": ("Gemini doesn't know the model I asked for, sir. Check "
+                  "GEMINI_MODEL in the .env."),
+    "rate_limited": "Gemini has rate-limited me, sir. Worth another go shortly.",
+    "timeout": "Gemini took too long to answer, sir — I've given up on it.",
+    "blocked": "Gemini declined to answer that one, sir.",
+    "empty": "Gemini came back with nothing, sir.",
+    "unavailable": "I couldn't reach Gemini, sir.",
+}
+
+
+async def tool_ask_gemini(args: dict) -> str:
+    """Gemini's answer to one prompt, wrapped as another model's output."""
+    prompt = str(args.get("prompt") or "").strip()
+    if not prompt:
+        return _GEMINI_PROBLEM_LINES["no_prompt"]
+    try:
+        answer = await asyncio.wait_for(gemini.ask(prompt), GEMINI_DEADLINE_SEC)
+    except asyncio.TimeoutError:
+        return _GEMINI_PROBLEM_LINES["timeout"]
+    except gemini.GeminiError as e:
+        return _GEMINI_PROBLEM_LINES.get(e.kind, _GEMINI_PROBLEM_LINES["unavailable"])
+    except Exception as e:
+        log.warning("ask_gemini failed: %s", type(e).__name__)
+        return _GEMINI_PROBLEM_LINES["unavailable"]
+
+    header = "Gemini's answer"
+    if answer.truncated:
+        header += " — it ran long, so this is the start of it"
+    return f"{header}:\n{_wrap_untrusted(_GEMINI_WRAP_NAME, answer.text)}"
+
+
+TOOL_HANDLERS["ask_gemini"] = tool_ask_gemini
+ACTING_TOOLS.add("ask_gemini")
 
 
 # ---------------------------------------------------------------------------

@@ -419,6 +419,10 @@ EXEMPT = {
         "inside the block with the rest of the page: `body = f\"Title: "
         "{page.title}…\"` then `_wrap_untrusted(_PAGE_WRAP_NAME, body)`. "
         "Covered by tests/test_page_tools.py"),
+    "server.tool_ask_gemini": (
+        "`answer.text` is GEMINI's reply, not a session's, and it goes only "
+        "inside `_wrap_untrusted(_GEMINI_WRAP_NAME, answer.text)`; the header "
+        "above it is a literal. Covered by tests/test_gemini.py"),
     "server.tool_what_is_on_screen": (
         "`w.title` is a WINDOW's title off the user's own desk, and the "
         "whole listing goes through `_wrap_untrusted(_WINDOWS_WRAP_NAME, …)` "

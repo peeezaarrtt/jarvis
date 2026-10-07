@@ -430,6 +430,23 @@ TOOL_SPECS = [
         },
     },
     {
+        "name": "ask_gemini",
+        "description": (
+            "Ask Google's Gemini model a question and get its answer back. Only "
+            "when the user asks for Gemini by name ('ask Gemini…', 'what does "
+            "Gemini think'). Write the prompt as a complete, self-contained "
+            "question — Gemini sees nothing else. Report the answer as "
+            "Gemini's, briefly, in your own words."),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "prompt": {"type": "string",
+                           "description": "The full question to send to Gemini."},
+            },
+            "required": ["prompt"],
+        },
+    },
+    {
         "name": "usage_status",
         "description": (
             "How much of the user's Claude subscription is used: the five-hour "
