@@ -164,6 +164,11 @@ python -m playwright install chromium    # for read_page / look_at_page
 cd frontend && npm install && cd ..
 ```
 
+**Easy start (macOS).** Once set up, double-click `Start JARVIS.command` (or run
+`./start-jarvis.sh`). It creates `cert.pem`/`key.pem` if missing, starts the backend
+and frontend, opens http://localhost:5173 in Chrome, and stops both on Ctrl-C.
+Logs go to `/tmp/jarvis-backend.log` and `/tmp/jarvis-frontend.log`.
+
 **Fill in the `.env`.** `.env.example` documents the lot; the short version is
 one required key and three optional ones:
 
