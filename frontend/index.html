@@ -3,38 +3,120 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>JARVIS</title>
+    <title>JARVIS · Voice Core</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600;700&display=swap" />
+    <!-- The Command Center's stylesheet first, so both pages share one design;
+         the voice page's own additions go on top. -->
+    <link rel="stylesheet" href="/src/command/style.css" />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
-  <body>
-    <canvas id="orb-canvas"></canvas>
+  <body class="voice-page">
+    <div class="app">
+      <!-- ── Sidebar ─────────────────────────────────────────────── -->
+      <aside class="side">
+        <div class="brand">
+          <span class="brand-ring" aria-hidden="true"></span>
+          <div>
+            <div class="brand-name">JARVIS</div>
+            <div class="brand-sub">Voice Core</div>
+          </div>
+        </div>
+        <nav class="nav">
+          <a class="nav-item" href="/command.html"><span class="nav-ico">▦</span>Command Center</a>
+          <a class="nav-item active" href="/" aria-current="page"><span class="nav-ico">◉</span>Voice Core</a>
+          <a class="nav-item" href="/dashboard.html"><span class="nav-ico">⚙</span>Run Control<span id="nav-runs" class="nav-badge" hidden></span></a>
+          <a class="nav-item" href="/dashboard.html#sessions"><span class="nav-ico">⌘</span>Sessions<span id="nav-sessions" class="nav-badge" hidden></span></a>
+          <a class="nav-item" href="/dashboard.html#memory"><span class="nav-ico">◈</span>Memory</a>
+          <a class="nav-item" href="/dashboard.html#projects"><span class="nav-ico">▤</span>Projects</a>
+        </nav>
+        <div class="voice-card panel">
+          <div class="panel-title">Microphone</div>
+          <div id="mic-level" class="mic-meter" title="microphone input" aria-hidden="true"></div>
+          <div id="voice-state" class="voice-state">Starting…</div>
+          <button id="btn-mute" class="mic-btn" type="button" title="Mute microphone (M)" aria-label="Mute microphone" aria-pressed="false">
+            <span class="mic-glyph" aria-hidden="true"></span>
+          </button>
+          <div id="mute-hint" class="voice-hint">Tap to mute</div>
+          <div id="voice-engine" class="voice-engine"></div>
+        </div>
+      </aside>
 
-    <!-- Minimal controls — top right -->
-    <div id="controls">
-      <button id="btn-mute" title="Mute/Unmute">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-          <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
-          <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-          <line x1="12" y1="19" x2="12" y2="23"/>
-        </svg>
-      </button>
-      <button id="btn-menu" title="Menu">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-          <circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/>
-        </svg>
-      </button>
+      <!-- ── Main ────────────────────────────────────────────────── -->
+      <main class="main">
+        <header class="top">
+          <div id="sys-pill" class="pill"><span class="pill-dot"></span><span>System status</span><b id="sys-pill-text">—</b></div>
+          <div class="clock">
+            <div id="clock-date" class="clock-date"></div>
+            <div id="clock-time" class="clock-time"></div>
+          </div>
+          <div class="top-right">
+            <div class="operator">
+              <div>
+                <div id="operator-name" class="operator-name">Operator</div>
+                <div class="operator-role">Commander</div>
+              </div>
+              <span class="operator-ico" aria-hidden="true">◎</span>
+            </div>
+            <button id="btn-menu" class="menu-btn" type="button" title="Menu" aria-label="Menu" aria-haspopup="true" aria-expanded="false">⋮</button>
+            <div id="menu-dropdown" class="menu" role="menu" style="display:none">
+              <a class="menu-narrow" href="/command.html" role="menuitem">Command Center</a>
+              <a class="menu-narrow" href="/dashboard.html" role="menuitem">Run Control</a>
+              <button id="btn-settings" type="button" role="menuitem">Settings</button>
+              <button id="btn-restart" type="button" role="menuitem">Restart Server</button>
+            </div>
+          </div>
+        </header>
+
+        <section class="voice-grid">
+          <!-- AI core -->
+          <div class="panel v-core">
+            <div class="panel-title">AI Core</div>
+            <ul id="core-list" class="core-list"></ul>
+          </div>
+
+          <!-- Stage: the orb -->
+          <div id="stage" class="panel v-stage">
+            <canvas id="orb-canvas" aria-hidden="true"></canvas>
+            <div id="state-chip" class="state-chip" data-state="idle"><span class="chip-dot"></span><span id="status-text"></span></div>
+            <div id="live-caption" class="live-caption" aria-hidden="true"></div>
+            <div id="error-text" class="toast" role="status"></div>
+            <div class="stage-keys">Esc stops him · M mutes</div>
+          </div>
+
+          <!-- Conversation -->
+          <div class="panel v-convo">
+            <div class="panel-title">Conversation <span id="convo-live" class="live" hidden>LIVE</span><button id="convo-clear" class="more clear-btn" type="button">Clear</button></div>
+            <ul id="captions" class="convo" aria-live="polite"></ul>
+            <div id="convo-empty" class="convo-empty dim">Say something — what you say and what he answers appears here.</div>
+          </div>
+
+          <!-- System monitor -->
+          <div class="panel v-sys">
+            <div class="panel-title">System Monitor</div>
+            <div class="rings">
+              <div class="ring" id="ring-cpu"><svg viewBox="0 0 100 100"><circle class="ring-bg" cx="50" cy="50" r="42"/><circle class="ring-fg" cx="50" cy="50" r="42"/></svg><div class="ring-label"><span>CPU</span><b>—</b></div></div>
+              <div class="ring" id="ring-ram"><svg viewBox="0 0 100 100"><circle class="ring-bg" cx="50" cy="50" r="42"/><circle class="ring-fg" cx="50" cy="50" r="42"/></svg><div class="ring-label"><span>RAM</span><b>—</b></div></div>
+              <div class="ring" id="ring-disk"><svg viewBox="0 0 100 100"><circle class="ring-bg" cx="50" cy="50" r="42"/><circle class="ring-fg" cx="50" cy="50" r="42"/></svg><div class="ring-label"><span>Disk</span><b>—</b></div></div>
+            </div>
+          </div>
+        </section>
+
+        <footer class="foot">
+          <div class="chip"><span class="chip-ico">⌖</span><div><small>Location</small><b id="f-loc">—</b></div></div>
+          <div class="chip"><span class="chip-ico">☀</span><div><small>Weather</small><b id="f-weather">—</b></div></div>
+          <div class="chip"><span class="chip-ico">⌘</span><div><small>Sessions</small><b id="f-sessions">—</b></div></div>
+          <div class="chip"><span class="chip-ico">▶</span><div><small>Runs today</small><b id="f-runs">—</b></div></div>
+          <div class="chip"><span class="chip-ico">⏱</span><div><small>Uptime</small><b id="f-uptime">—</b></div></div>
+          <a class="talk" href="/command.html">
+            <span class="talk-wave" aria-hidden="true"></span>
+            <span><b>COMMAND CENTER</b><small>Agents, runs and memory</small></span>
+            <span class="talk-wave" aria-hidden="true"></span>
+          </a>
+        </footer>
+      </main>
     </div>
 
-    <!-- Dropdown menu -->
-    <div id="menu-dropdown" style="display:none">
-      <button id="btn-settings">Settings</button>
-      <button id="btn-restart">Restart Server</button>
-      <button id="btn-fix-self">Fix Yourself</button>
-    </div>
-
-    <div id="status-text"></div>
-    <div id="jarvis-label">JARVIS</div>
-    <div id="error-text"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

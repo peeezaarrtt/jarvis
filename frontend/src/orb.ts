@@ -25,13 +25,30 @@ export function createOrb(canvas: HTMLCanvasElement): Orb {
   let destroyed = false;
   const N = 2000;
 
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  // The orb fills whatever box its canvas sits in (the voice page's stage
+  // panel), not the window, and is transparent so the panel shows through.
+  const box = () => {
+    const host = canvas.parentElement;
+    const w = host?.clientWidth || window.innerWidth;
+    const h = host?.clientHeight || window.innerHeight;
+    return { w: Math.max(1, w), h: Math.max(1, h) };
+  };
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(window.devicePixelRatio);
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setClearColor(0x050508, 1);
+  const initial = box();
+  renderer.setSize(initial.w, initial.h);
+  renderer.setClearColor(0x000000, 0);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 1000);
+  const camera = new THREE.PerspectiveCamera(45, initial.w / initial.h, 1, 1000);
+  // The field of view is vertical, so in a box taller than it is wide the orb
+  // would spill off the sides. Widen the view until it fits the width too.
+  const BASE_FOV = 45;
+  const MIN_ASPECT = 1.15;
+  const fitFov = (aspect: number) => aspect >= MIN_ASPECT ? BASE_FOV
+    : (2 * Math.atan(Math.tan((BASE_FOV * Math.PI) / 360) * (MIN_ASPECT / aspect)) * 180) / Math.PI;
+  camera.fov = fitFov(camera.aspect);
+  camera.updateProjectionMatrix();
   camera.position.z = 80;
 
   // ── Particles ──
@@ -326,12 +343,17 @@ export function createOrb(canvas: HTMLCanvasElement): Orb {
   }
 
   function onResize() {
-    camera.aspect = window.innerWidth / window.innerHeight;
+    const { w, h } = box();
+    camera.aspect = w / h;
+    camera.fov = fitFov(camera.aspect);
     camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setSize(w, h);
   }
 
   window.addEventListener("resize", onResize);
+  const observer = canvas.parentElement && "ResizeObserver" in window
+    ? new ResizeObserver(onResize) : null;
+  if (observer && canvas.parentElement) observer.observe(canvas.parentElement);
   animate();
 
   return {
@@ -343,6 +365,7 @@ export function createOrb(canvas: HTMLCanvasElement): Orb {
     destroy() {
       destroyed = true;
       window.removeEventListener("resize", onResize);
+      observer?.disconnect();
       renderer.dispose();
     },
   };

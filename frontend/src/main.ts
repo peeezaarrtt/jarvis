@@ -9,6 +9,8 @@ import { createOrb, type OrbState } from "./orb";
 import { createVoiceInput, createAudioPlayer, createMicMonitor } from "./voice";
 import { createSocket } from "./ws";
 import { openSettings, checkFirstTimeSetup } from "./settings";
+import { createConversation } from "./conversation";
+import { startHud } from "./hud";
 import "./style.css";
 
 // ---------------------------------------------------------------------------
@@ -21,29 +23,58 @@ let isMuted = false;
 
 const statusEl = document.getElementById("status-text")!;
 const errorEl = document.getElementById("error-text")!;
+const stateChip = document.getElementById("state-chip")!;
+const voiceStateEl = document.getElementById("voice-state");
 
+let errorTimer: number | undefined;
 function showError(msg: string) {
   errorEl.textContent = msg;
-  errorEl.style.opacity = "1";
-  setTimeout(() => {
-    errorEl.style.opacity = "0";
+  errorEl.classList.add("show");
+  clearTimeout(errorTimer);
+  errorTimer = window.setTimeout(() => {
+    errorEl.classList.remove("show");
   }, 5000);
+}
+
+/** One line under the orb. Empty text hides the chip unless he is busy. */
+function setStatusText(text: string) {
+  statusEl.textContent = text;
+  stateChip.classList.toggle("has-text", text !== "");
 }
 
 function updateStatus(state: State) {
   const labels: Record<State, string> = {
     idle: "",
-    listening: "listening...",
-    thinking: "thinking...",
-    speaking: "",
-    compacting: "",          // the notice banner carries the words; the orb carries the state
+    listening: "Listening",
+    thinking: "Thinking",
+    speaking: "Speaking",
+    compacting: "",          // the notice carries the words; the chip carries the state
   };
-  statusEl.textContent = labels[state];
+  const shown = isMuted && state === "idle" ? "muted" : state;
+  stateChip.dataset.state = shown;
+  setStatusText(isMuted && state === "idle" ? "Muted" : labels[state]);
+  if (voiceStateEl) {
+    voiceStateEl.className = `voice-state ${shown}`;
+    voiceStateEl.textContent =
+      shown === "muted" ? "Muted" :
+      shown === "listening" ? "Listening…" :
+      shown === "thinking" ? "Thinking…" :
+      shown === "speaking" ? "Speaking" :
+      shown === "compacting" ? "Tidying up…" : "Idle";
+  }
+  document.getElementById("convo-live")!.hidden = !(shown === "listening" || shown === "speaking");
 }
 
 // ---------------------------------------------------------------------------
 // Init components
 // ---------------------------------------------------------------------------
+
+const convo = createConversation(
+  document.getElementById("captions")!,
+  document.getElementById("live-caption")!,
+  document.getElementById("convo-clear"),
+);
+startHud();
 
 const canvas = document.getElementById("orb-canvas") as HTMLCanvasElement;
 const orb = createOrb(canvas);
@@ -92,10 +123,12 @@ const voiceInput = createVoiceInput(
     // The server decides whether this is echo, a barge-in, or a new turn.
     micMonitor.sawSpeech();
     socket.send({ type: "transcript", text, isFinal: true });
+    convo.heard(text, true);
   },
   (text: string) => {
     micMonitor.sawSpeech();
     socket.send({ type: "interim", text });
+    convo.heard(text, false);
   },
   (msg: string) => {
     showError(msg);
@@ -111,10 +144,13 @@ const voiceInput = createVoiceInput(
 // A live meter for the microphone itself. If this moves when you speak, the
 // microphone is working — whatever else is or is not happening. It answers
 // "is it even hearing me?" without a log, a console or anyone to ask.
-const micDot = document.createElement("div");
-micDot.id = "mic-level";
-micDot.title = "microphone input";
-document.body.appendChild(micDot);
+const micDot = document.getElementById("mic-level") ?? (() => {
+  const d = document.createElement("div");
+  d.id = "mic-level";
+  d.className = "mic-meter";
+  document.body.appendChild(d);
+  return d;
+})();
 
 const micMonitor = createMicMonitor(
   (level: number) => {
@@ -142,7 +178,7 @@ hushBtn.type = "button";
 hushBtn.textContent = "Stop";
 hushBtn.title = "Stop speaking (Esc)";
 hushBtn.hidden = true;
-document.body.appendChild(hushBtn);
+(document.getElementById("stage") ?? document.body).appendChild(hushBtn);
 
 function hush() {
   if (currentState !== "speaking") return;
@@ -153,8 +189,19 @@ function hush() {
 }
 
 hushBtn.addEventListener("click", hush);
+function isTyping(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  if (!el) return false;
+  return el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName);
+}
+
 window.addEventListener("keydown", (e: KeyboardEvent) => {
-  if (e.key === "Escape") { e.preventDefault(); hush(); }
+  if (e.key === "Escape") { e.preventDefault(); hush(); return; }
+  if ((e.key === "m" || e.key === "M") && !e.metaKey && !e.ctrlKey && !e.altKey
+      && !isTyping(e.target)) {
+    e.preventDefault();
+    toggleMute();
+  }
 });
 
 audioPlayer.onPlayed((utt, idx) => {
@@ -184,7 +231,10 @@ socket.onMessage((msg) => {
       if (currentState !== "speaking") transition("speaking");
       audioPlayer.enqueue(data, Number(msg.utt), Number(msg.idx));
     }
-    if (msg.text) console.log("[JARVIS]", msg.text);
+    if (msg.text) {
+      console.log("[JARVIS]", msg.text);
+      convo.said(String(msg.text), Number(msg.utt), false);
+    }
   } else if (type === "stop") {
     audioPlayer.stop();
     transition(isMuted ? "idle" : "listening");
@@ -199,13 +249,14 @@ socket.onMessage((msg) => {
   } else if (type === "text") {
     // A chunk TTS could not voice: show it instead of losing it
     console.log("[JARVIS]", msg.text);
-    statusEl.textContent = String(msg.text);
+    convo.said(String(msg.text), null, true);
   } else if (type === "notice") {
     // Shown, never spoken. The server sends one when it is about to be busy
     // for a few seconds (a context rotation), and an empty string to clear it.
     // Without it the pause looks like a crash.
     const text = String(msg.text ?? "");
-    statusEl.textContent = text;
+    if (text) setStatusText(text);
+    else updateStatus(currentState);
     if (text) console.log("[notice]", text);
   }
 });
@@ -242,56 +293,61 @@ const btnMute = document.getElementById("btn-mute")!;
 const btnMenu = document.getElementById("btn-menu")!;
 const menuDropdown = document.getElementById("menu-dropdown")!;
 const btnRestart = document.getElementById("btn-restart")!;
-const btnFixSelf = document.getElementById("btn-fix-self")!;
+const muteHint = document.getElementById("mute-hint");
 
-btnMute.addEventListener("click", (e) => {
-  e.stopPropagation();
+function toggleMute() {
   isMuted = !isMuted;
   btnMute.classList.toggle("muted", isMuted);
+  btnMute.setAttribute("aria-pressed", String(isMuted));
+  btnMute.title = isMuted ? "Unmute microphone (M)" : "Mute microphone (M)";
+  document.body.classList.toggle("is-muted", isMuted);
+  if (muteHint) muteHint.textContent = isMuted ? "Tap to unmute" : "Tap to mute";
   if (isMuted) {
     voiceInput.pause();
+    // Force the label even when already idle: "muted" is shown, not a state.
+    currentState = "listening";
     transition("idle");
   } else {
     voiceInput.resume();
     transition("listening");
   }
+}
+
+btnMute.addEventListener("click", (e) => {
+  e.stopPropagation();
+  toggleMute();
 });
+
+function setMenu(open: boolean) {
+  menuDropdown.style.display = open ? "block" : "none";
+  btnMenu.setAttribute("aria-expanded", String(open));
+}
 
 btnMenu.addEventListener("click", (e) => {
   e.stopPropagation();
-  menuDropdown.style.display = menuDropdown.style.display === "none" ? "block" : "none";
+  setMenu(menuDropdown.style.display === "none");
 });
 
-document.addEventListener("click", () => {
-  menuDropdown.style.display = "none";
-});
+document.addEventListener("click", () => setMenu(false));
 
 btnRestart.addEventListener("click", async (e) => {
   e.stopPropagation();
-  menuDropdown.style.display = "none";
-  statusEl.textContent = "restarting...";
+  setMenu(false);
+  setStatusText("Restarting…");
   try {
     await fetch("/api/restart", { method: "POST" });
     // Wait a few seconds then reload
     setTimeout(() => window.location.reload(), 4000);
   } catch {
-    statusEl.textContent = "restart failed";
+    setStatusText("Restart failed");
   }
-});
-
-btnFixSelf.addEventListener("click", (e) => {
-  e.stopPropagation();
-  menuDropdown.style.display = "none";
-  // Activate work mode on the WebSocket session (JARVIS becomes Claude Code's voice)
-  // Milestone 1 has no tools yet; "Fix yourself" returns as a brain tool later.
-  statusEl.textContent = "fix-yourself is not available in this build";
 });
 
 // Settings button
 const btnSettings = document.getElementById("btn-settings")!;
 btnSettings.addEventListener("click", (e) => {
   e.stopPropagation();
-  menuDropdown.style.display = "none";
+  setMenu(false);
   openSettings();
 });
 
