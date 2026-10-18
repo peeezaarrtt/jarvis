@@ -280,7 +280,7 @@ function renderConnections(cc: CC | null): void {
     node.append(el("span", "conn-ico", c.name.slice(0, 1)));
     const body = el("div");
     const label = c.status === "connected" ? `Connected · ${c.tools} tools` : c.status === "failed" ? "Failed to start" : c.status === "starting" ? "Starting…" : "Declared";
-    body.append(el("div", "conn-name", c.name === "jarvis" ? "JARVIS (core)" : c.name), el("div", `conn-state ${c.status}`, label));
+    body.append(el("div", "conn-name", c.name === "jarvis" ? "Thandiwe (core)" : c.name), el("div", `conn-state ${c.status}`, label));
     node.append(body);
     return node;
   }));

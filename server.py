@@ -339,6 +339,7 @@ STT_CORRECTIONS = {
     r"\bquad\b": "Claude",
     r"\btravis\b": "JARVIS",
     r"\bjarves\b": "JARVIS",
+    r"\b(?:thandi|tandy|tandi|thandy|candy) ?(?:way|we|wei|weh)\b": "Thandiwe",
 }
 
 
@@ -1305,7 +1306,7 @@ async def _notify_needs_you(name: str, line: str) -> None:
     if voice_clients or not notifier.available():
         return
     try:
-        await notifier.notify("JARVIS", line, subtitle=name)
+        await notifier.notify("Thandiwe", line, subtitle=name)
     except Exception as e:
         log.warning(f"needs-you notification failed: {e}")
 
@@ -5412,6 +5413,7 @@ _SELF_ALIASES = frozenset({
     "jarvis", "you", "yourself", "your source", "your code", "your own code",
     "your source code", "your own source", "your repo", "your repository",
     "your own repo", "jarvis itself", "yourself, jarvis", "this project",
+    "thandiwe", "thandiwe itself", "yourself, thandiwe",
 })
 
 

@@ -48,7 +48,7 @@ export function createConversation(
     const who = document.createElement("div");
     who.className = "who";
     const name = document.createElement("span");
-    name.textContent = kind === "you" ? "YOU" : "JARVIS";
+    name.textContent = kind === "you" ? "YOU" : "THANDIWE";
     const time = document.createElement("time");
     time.textContent = clock();
     who.append(name, time);
